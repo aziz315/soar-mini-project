@@ -1,0 +1,27 @@
+services:
+  elasticsearch:
+    image: elasticsearch:8.19.23
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+
+  thehive:
+    image: strangebee/thehive:5.8.1
+    restart: unless-stopped
+    depends_on:
+      - elasticsearch
+    command: --secret ${THEHIVE_SECRET} --bdb-directory /data/db --index-backend elasticsearch --es-hostnames elasticsearch --storage-directory /data/files --no-config-cortex
+    environment:
+      JAVA_OPTS: -Xms1g -Xmx1g
+    ports:
+      - "9000:9000"
+    volumes:
+      - thehive_data:/data
+
+volumes:
+  es_data:
+  thehive_data:

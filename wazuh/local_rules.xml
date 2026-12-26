@@ -1,0 +1,11 @@
+<!-- Regles personnalisees - mini-projet SOAR -->
+<group name="ssh_persistence,">
+  <rule id="100100" level="12">
+    <if_group>syscheck</if_group>
+    <field name="file">authorized_keys</field>
+    <description>Modification de authorized_keys - persistance SSH possible (MITRE T1098.004)</description>
+    <mitre>
+      <id>T1098.004</id>
+    </mitre>
+  </rule>
+</group>

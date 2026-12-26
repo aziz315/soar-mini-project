@@ -1,0 +1,5 @@
+# secrets & local state
+.env
+**/.env
+*.key
+*.pem

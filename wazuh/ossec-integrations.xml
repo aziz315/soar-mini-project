@@ -1,0 +1,13 @@
+<!-- Paste these two blocks inside <ossec_config> of wazuh_manager.conf, then recreate wazuh.manager -->
+<integration>
+  <name>shuffle</name>
+  <hook_url>http://192.168.153.130:5678/webhook/wazuh</hook_url>
+  <rule_id>5551,5712,5763</rule_id>
+  <alert_format>json</alert_format>
+</integration>
+<integration>
+  <name>shuffle</name>
+  <hook_url>http://192.168.153.130:5678/webhook/w2-persistence</hook_url>
+  <rule_id>100100</rule_id>
+  <alert_format>json</alert_format>
+</integration>
