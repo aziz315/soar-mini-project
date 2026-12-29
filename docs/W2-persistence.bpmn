@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_W2" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="W2" name="W2 - SSH Persistence (T1098.004)" isExecutable="false">
+    <bpmn:startEvent id="start" name="Alert received (webhook, rule 100100)"><bpmn:outgoing>f1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="extract" name="Extract fields"><bpmn:incoming>f1</bpmn:incoming><bpmn:outgoing>f2</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="dedup" name="New? (Redis SET NX)"><bpmn:incoming>f2</bpmn:incoming><bpmn:outgoing>f3</bpmn:outgoing><bpmn:outgoing>fdup</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:userTask id="approval" name="Analyst approval (form)"><bpmn:incoming>f3</bpmn:incoming><bpmn:outgoing>f4</bpmn:outgoing></bpmn:userTask>
+    <bpmn:boundaryEvent id="timer" name="10 min timeout" attachedToRef="approval" cancelActivity="true"><bpmn:outgoing>ftimer</bpmn:outgoing><bpmn:timerEventDefinition /></bpmn:boundaryEvent>
+    <bpmn:exclusiveGateway id="approved" name="Approved?"><bpmn:incoming>f4</bpmn:incoming><bpmn:outgoing>f5</bpmn:outgoing><bpmn:outgoing>fdeny</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:task id="contain" name="Containment (bounded retry x3, 5s timeout)"><bpmn:incoming>f5</bpmn:incoming><bpmn:outgoing>f6</bpmn:outgoing></bpmn:task>
+    <bpmn:boundaryEvent id="err" name="Retries exhausted" attachedToRef="contain" cancelActivity="true"><bpmn:outgoing>ferr</bpmn:outgoing><bpmn:errorEventDefinition /></bpmn:boundaryEvent>
+    <bpmn:task id="dlq" name="Dead-letter queue"><bpmn:incoming>ferr</bpmn:incoming><bpmn:outgoing>f7</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="endContained" name="Contained"><bpmn:incoming>f6</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="endDup" name="Duplicate - stop"><bpmn:incoming>fdup</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="endTimeout" name="Timed out - stop"><bpmn:incoming>ftimer</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="endDeny" name="Denied - stop"><bpmn:incoming>fdeny</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="endDLQ" name="Parked in DLQ"><bpmn:incoming>f7</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="extract" />
+    <bpmn:sequenceFlow id="f2" sourceRef="extract" targetRef="dedup" />
+    <bpmn:sequenceFlow id="f3" name="New" sourceRef="dedup" targetRef="approval" />
+    <bpmn:sequenceFlow id="fdup" name="Duplicate" sourceRef="dedup" targetRef="endDup" />
+    <bpmn:sequenceFlow id="f4" sourceRef="approval" targetRef="approved" />
+    <bpmn:sequenceFlow id="ftimer" sourceRef="timer" targetRef="endTimeout" />
+    <bpmn:sequenceFlow id="f5" name="Approve" sourceRef="approved" targetRef="contain" />
+    <bpmn:sequenceFlow id="fdeny" name="Deny" sourceRef="approved" targetRef="endDeny" />
+    <bpmn:sequenceFlow id="f6" sourceRef="contain" targetRef="endContained" />
+    <bpmn:sequenceFlow id="ferr" sourceRef="err" targetRef="dlq" />
+    <bpmn:sequenceFlow id="f7" sourceRef="dlq" targetRef="endDLQ" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="W2">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start"><dc:Bounds x="150" y="182" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="extract_di" bpmnElement="extract"><dc:Bounds x="230" y="160" width="110" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="dedup_di" bpmnElement="dedup" isMarkerVisible="true"><dc:Bounds x="390" y="175" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approval_di" bpmnElement="approval"><dc:Bounds x="500" y="160" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="timer_di" bpmnElement="timer"><dc:Bounds x="547" y="222" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approved_di" bpmnElement="approved" isMarkerVisible="true"><dc:Bounds x="700" y="175" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="contain_di" bpmnElement="contain"><dc:Bounds x="810" y="160" width="150" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="err_di" bpmnElement="err"><dc:Bounds x="867" y="222" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="dlq_di" bpmnElement="dlq"><dc:Bounds x="810" y="320" width="150" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endContained_di" bpmnElement="endContained"><dc:Bounds x="1020" y="182" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endDup_di" bpmnElement="endDup"><dc:Bounds x="397" y="300" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endTimeout_di" bpmnElement="endTimeout"><dc:Bounds x="547" y="320" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endDeny_di" bpmnElement="endDeny"><dc:Bounds x="707" y="300" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endDLQ_di" bpmnElement="endDLQ"><dc:Bounds x="1020" y="342" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="186" y="200" /><di:waypoint x="230" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="340" y="200" /><di:waypoint x="390" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="440" y="200" /><di:waypoint x="500" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fdup_di" bpmnElement="fdup"><di:waypoint x="415" y="225" /><di:waypoint x="415" y="300" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="630" y="200" /><di:waypoint x="700" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ftimer_di" bpmnElement="ftimer"><di:waypoint x="565" y="258" /><di:waypoint x="565" y="320" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="750" y="200" /><di:waypoint x="810" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fdeny_di" bpmnElement="fdeny"><di:waypoint x="725" y="225" /><di:waypoint x="725" y="300" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="960" y="200" /><di:waypoint x="1020" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="ferr_di" bpmnElement="ferr"><di:waypoint x="885" y="258" /><di:waypoint x="885" y="320" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="960" y="360" /><di:waypoint x="1020" y="360" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

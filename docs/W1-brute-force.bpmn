@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_W1" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="W1" name="W1 - Brute Force SSH (T1110)" isExecutable="false">
+    <bpmn:startEvent id="start" name="Alert received (webhook)"><bpmn:outgoing>f1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:task id="extract" name="Extract fields"><bpmn:incoming>f1</bpmn:incoming><bpmn:outgoing>f2</bpmn:outgoing></bpmn:task>
+    <bpmn:exclusiveGateway id="dedup" name="New? (Redis SET NX)"><bpmn:incoming>f2</bpmn:incoming><bpmn:outgoing>f3</bpmn:outgoing><bpmn:outgoing>fdup</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:parallelGateway id="split" name="Parallel split"><bpmn:incoming>f3</bpmn:incoming><bpmn:outgoing>f4</bpmn:outgoing><bpmn:outgoing>f5</bpmn:outgoing></bpmn:parallelGateway>
+    <bpmn:task id="otx" name="Enrich: OTX"><bpmn:incoming>f4</bpmn:incoming><bpmn:outgoing>f6</bpmn:outgoing></bpmn:task>
+    <bpmn:task id="abuse" name="Enrich: AbuseIPDB"><bpmn:incoming>f5</bpmn:incoming><bpmn:outgoing>f7</bpmn:outgoing></bpmn:task>
+    <bpmn:parallelGateway id="join" name="Synchronize"><bpmn:incoming>f6</bpmn:incoming><bpmn:incoming>f7</bpmn:incoming><bpmn:outgoing>f8</bpmn:outgoing></bpmn:parallelGateway>
+    <bpmn:exclusiveGateway id="decide" name="Malicious? (OTX&gt;=2 or Abuse&gt;=25)"><bpmn:incoming>f8</bpmn:incoming><bpmn:outgoing>f9</bpmn:outgoing><bpmn:outgoing>fben</bpmn:outgoing></bpmn:exclusiveGateway>
+    <bpmn:task id="alert" name="Create TheHive alert"><bpmn:incoming>f9</bpmn:incoming><bpmn:outgoing>f10</bpmn:outgoing></bpmn:task>
+    <bpmn:endEvent id="endAlert" name="Alert raised"><bpmn:incoming>f10</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="endDup" name="Duplicate - stop"><bpmn:incoming>fdup</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="endBenign" name="Benign - stop"><bpmn:incoming>fben</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="extract" />
+    <bpmn:sequenceFlow id="f2" sourceRef="extract" targetRef="dedup" />
+    <bpmn:sequenceFlow id="f3" name="New" sourceRef="dedup" targetRef="split" />
+    <bpmn:sequenceFlow id="fdup" name="Duplicate" sourceRef="dedup" targetRef="endDup" />
+    <bpmn:sequenceFlow id="f4" sourceRef="split" targetRef="otx" />
+    <bpmn:sequenceFlow id="f5" sourceRef="split" targetRef="abuse" />
+    <bpmn:sequenceFlow id="f6" sourceRef="otx" targetRef="join" />
+    <bpmn:sequenceFlow id="f7" sourceRef="abuse" targetRef="join" />
+    <bpmn:sequenceFlow id="f8" sourceRef="join" targetRef="decide" />
+    <bpmn:sequenceFlow id="f9" name="Malicious" sourceRef="decide" targetRef="alert" />
+    <bpmn:sequenceFlow id="fben" name="Benign" sourceRef="decide" targetRef="endBenign" />
+    <bpmn:sequenceFlow id="f10" sourceRef="alert" targetRef="endAlert" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="W1">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start"><dc:Bounds x="160" y="182" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="extract_di" bpmnElement="extract"><dc:Bounds x="240" y="160" width="110" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="dedup_di" bpmnElement="dedup" isMarkerVisible="true"><dc:Bounds x="400" y="175" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="split_di" bpmnElement="split"><dc:Bounds x="500" y="175" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="otx_di" bpmnElement="otx"><dc:Bounds x="600" y="90" width="120" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="abuse_di" bpmnElement="abuse"><dc:Bounds x="600" y="250" width="120" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="join_di" bpmnElement="join"><dc:Bounds x="770" y="175" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="decide_di" bpmnElement="decide" isMarkerVisible="true"><dc:Bounds x="860" y="175" width="50" height="50" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="alert_di" bpmnElement="alert"><dc:Bounds x="960" y="160" width="130" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endAlert_di" bpmnElement="endAlert"><dc:Bounds x="1140" y="182" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endDup_di" bpmnElement="endDup"><dc:Bounds x="407" y="300" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endBenign_di" bpmnElement="endBenign"><dc:Bounds x="867" y="300" width="36" height="36" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="196" y="200" /><di:waypoint x="240" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="350" y="200" /><di:waypoint x="400" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="450" y="200" /><di:waypoint x="500" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fdup_di" bpmnElement="fdup"><di:waypoint x="425" y="225" /><di:waypoint x="425" y="300" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="525" y="175" /><di:waypoint x="525" y="130" /><di:waypoint x="600" y="130" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="525" y="225" /><di:waypoint x="525" y="290" /><di:waypoint x="600" y="290" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="720" y="130" /><di:waypoint x="795" y="130" /><di:waypoint x="795" y="175" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="720" y="290" /><di:waypoint x="795" y="290" /><di:waypoint x="795" y="225" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8"><di:waypoint x="820" y="200" /><di:waypoint x="860" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9"><di:waypoint x="910" y="200" /><di:waypoint x="960" y="200" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fben_di" bpmnElement="fben"><di:waypoint x="885" y="225" /><di:waypoint x="885" y="300" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f10_di" bpmnElement="f10"><di:waypoint x="1090" y="200" /><di:waypoint x="1140" y="200" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
