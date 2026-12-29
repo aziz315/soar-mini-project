@@ -1,0 +1,43 @@
+definition:
+  actions:
+  - action: tools.wazuh.block_ip
+    args:
+      agents_list:
+      - '001'
+      - '002'
+      base_url: https://wazuh.manager:55000
+      ip_address: 192.168.153.131
+      verify_ssl: false
+    depends_on: []
+    description: ''
+    join_strategy: all
+    mask_output: false
+    ref: block_ip
+    retry_policy:
+      max_attempts: 1
+      timeout: 300
+    start_delay: 0.0
+    unsafe_disable_secret_error_withholding: false
+  config:
+    environment: default
+    timeout: 0.0
+  description: New workflow created Dec 29, 2026, 14:56:15
+  entrypoint:
+    expects: {}
+  title: W3-Contain
+  triggers: []
+layout:
+  actions:
+  - ref: block_ip
+    x: 13.474990844726562
+    y: 353.70000076293945
+  trigger:
+    x: 0.0
+    y: 0.0
+  viewport:
+    x: 54.994149444643256
+    y: 128.30801598706
+    zoom: 0.6791695540514884
+version: 1
+workflow_id: dbef2b4b-82b1-47df-acc9-3753f6be2788
+workspace_id: 88f4cf24-f233-4d06-b6af-94b898a4075a

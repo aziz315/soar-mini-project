@@ -1,0 +1,200 @@
+definition:
+  actions:
+  - action: core.transform.reshape
+    args:
+      value:
+        agent_id: ${{ TRIGGER.agent.id }}
+        agent_ip: ${{ TRIGGER.agent.ip }}
+        agent_name: ${{ TRIGGER.agent.name }}
+        command: ${{ TRIGGER.data.command }}
+        dst_user: ${{ TRIGGER.data.dstuser }}
+        event_time: ${{ TRIGGER.timestamp }}
+        full_log: ${{ TRIGGER.full_log }}
+        mitre_id: ${{ TRIGGER.rule.mitre.id[0] }}
+        mitre_technique: ${{ TRIGGER.rule.mitre.technique[0] }}
+        rule_desc: ${{ TRIGGER.rule.description }}
+        rule_id: ${{ TRIGGER.rule.id }}
+        rule_level: ${{ TRIGGER.rule.level }}
+        src_user: ${{ TRIGGER.data.srcuser }}
+    depends_on: []
+    description: ''
+    join_strategy: all
+    mask_output: false
+    ref: extract
+    retry_policy:
+      max_attempts: 1
+      timeout: 300
+    start_delay: 0.0
+    unsafe_disable_secret_error_withholding: false
+  - action: core.cases.create_case
+    args:
+      description: '## AI triage (qwen3:1.7b, local)
+
+        Verdict: ${{ ACTIONS.parse.result.verdict }}
+
+        Recommended action: ${{ ACTIONS.parse.result.recommended_action }}
+
+        Summary: ${{ ACTIONS.parse.result.summary }}
+
+
+        ## Alert - ground truth from Wazuh
+
+        Rule: ${{ ACTIONS.extract.result.rule_id }} - ${{ ACTIONS.extract.result.rule_desc
+        }}
+
+        MITRE: ${{ ACTIONS.extract.result.mitre_id }} (${{ ACTIONS.extract.result.mitre_technique
+        }})
+
+        Host: ${{ ACTIONS.extract.result.agent_name }} (${{ ACTIONS.extract.result.agent_ip
+        }})
+
+        User: ${{ ACTIONS.extract.result.src_user }} -> ${{ ACTIONS.extract.result.dst_user
+        }}
+
+        Command: ${{ ACTIONS.extract.result.command }}
+
+        Log: ${{ ACTIONS.extract.result.full_log }}
+
+
+        ## PROPOSED CONTAINMENT (pending analyst approval)
+
+        Action: network-isolate host ${{ ACTIONS.extract.result.agent_name }} (${{
+        ACTIONS.extract.result.agent_ip }}) via Wazuh active-response firewall-drop
+        (block_ip).
+
+        Requires explicit analyst approval - run the "W3-Contain" workflow to execute.
+
+        '
+      priority: high
+      severity: high
+      summary: '[W3] Sudo privilege escalation on ${{ ACTIONS.extract.result.agent_name
+        }}'
+    depends_on:
+    - parse
+    - triage
+    description: ''
+    join_strategy: all
+    mask_output: false
+    ref: create_case
+    retry_policy:
+      max_attempts: 1
+      timeout: 300
+    start_delay: 0.0
+    unsafe_disable_secret_error_withholding: false
+  - action: core.http_request
+    args:
+      headers:
+        Content-Type: application/json
+      method: POST
+      payload:
+        format:
+          properties:
+            recommended_action:
+              enum:
+              - isolate_host
+              - monitor
+              - none
+              type: string
+            summary:
+              type: string
+            verdict:
+              enum:
+              - true_positive
+              - false_positive
+              - needs_review
+              type: string
+          required:
+          - verdict
+          - recommended_action
+          - summary
+          type: object
+        messages:
+        - content: 'You are a SOC Tier-1 analyst reviewing a single Wazuh alert about
+            a sudo
+
+            privilege-escalation attempt on a Linux host. Decide verdict and action.
+
+            Do not invent MITRE IDs, users, hosts, or details not in the input.
+
+            '
+          role: system
+        - content: 'rule_id: ${{ ACTIONS.extract.result.rule_id }}
+
+            rule_description: ${{ ACTIONS.extract.result.rule_desc }}
+
+            agent_name: ${{ ACTIONS.extract.result.agent_name }}
+
+            agent_ip: ${{ ACTIONS.extract.result.agent_ip }}
+
+            src_user: ${{ ACTIONS.extract.result.src_user }}
+
+            dst_user: ${{ ACTIONS.extract.result.dst_user }}
+
+            command: ${{ ACTIONS.extract.result.command }}
+
+            full_log: ${{ ACTIONS.extract.result.full_log }}
+
+            '
+          role: user
+        model: qwen3:1.7b
+        stream: false
+        think: false
+      timeout: 120
+      url: http://ollama:11434/api/chat
+    depends_on:
+    - extract
+    description: ''
+    join_strategy: all
+    mask_output: false
+    ref: triage
+    retry_policy:
+      max_attempts: 1
+      timeout: 300
+    start_delay: 0.0
+    unsafe_disable_secret_error_withholding: false
+  - action: core.transform.reshape
+    args:
+      value: ${{ FN.deserialize_json(ACTIONS.triage.result.data.message.content) }}
+    depends_on:
+    - triage
+    description: ''
+    join_strategy: all
+    mask_output: false
+    ref: parse
+    retry_policy:
+      max_attempts: 1
+      timeout: 300
+    start_delay: 0.0
+    unsafe_disable_secret_error_withholding: false
+  config:
+    environment: default
+    timeout: 0.0
+  description: New workflow created Dec 29, 2026, 13:28:41
+  entrypoint:
+    expects: {}
+  title: W3 - Sudo Privilege Escalation
+  triggers: []
+layout:
+  actions:
+  - ref: create_case
+    x: 406.0068995143257
+    y: 307.5677896712513
+  - ref: extract
+    x: -225.21443497454945
+    y: 240.63769682287636
+  - ref: parse
+    x: -87.44517976841473
+    y: 439.33738258690374
+  - ref: triage
+    x: 85.91245701473869
+    y: 290.86919280624494
+  trigger:
+    x: -22.719615191693066
+    y: -100.61543870606924
+  viewport:
+    x: 35.2028257975839
+    y: 61.75934522133247
+    zoom: 0.75
+version: 1
+workflow_id: f3c74153-846a-4b21-acd0-f7b9426dac5f
+workspace_id: 88f4cf24-f233-4d06-b6af-94b898a4075a
