@@ -109,6 +109,52 @@ live only in n8n credentials, which are not part of the workflow exports.
 - [x] SIEM + agent + detection
 - [x] Enrichment (OTX + AbuseIPDB)
 - [x] W1, W2, TheHive incidents
-- [ ] W3 (Tracecat + AI), scenario 3
-- [ ] Architecture diagram, 3 BPMN
-- [ ] Final MITRE table + traces
+- [x] W3 (Tracecat + AI), scenario 3
+- [x] Architecture diagram, 3 BPMN
+- [x] Final MITRE table + traces
+
+## AI-Augmented SOAR — W3 (Tracecat)
+
+Scenario 3 (**sudo privilege escalation, MITRE T1548.003**, Wazuh rule 5401) is
+handled by an AI-augmented workflow in **Tracecat 1.3.1** with a **local LLM**
+(`ollama qwen3:1.7b`). Nothing leaves the machine and no API key is required.
+
+### Workflows
+
+- **`W3 - Sudo Privilege Escalation`** (`workflows/W3-sudo-privesc.yaml`)
+  `webhook → extract → triage (LLM) → parse → create_case`.
+  The MITRE ID is read from the Wazuh alert, not the model. Triage calls ollama
+  directly (`core.http_request` → `/api/chat` with a `format` JSON schema) and
+  returns `{verdict, recommended_action, summary}`.
+- **`W3-Contain`** (`workflows/W3-contain.yaml`)
+  A single `tools.wazuh.block_ip` node, **run manually by the analyst** after
+  reviewing the case. Pushes a `firewall-drop` active response to the Wazuh
+  agents.
+
+### Human oversight before a significant action
+
+Containment is never triggered by the model. The analyst reviews the W3 case
+(which shows the AI verdict/summary beside the alert ground truth and a proposed
+containment), then approves by running `W3-Contain`, or denies by not running
+it. This is deliberate: on this real attack `qwen3:1.7b` returned
+`verdict: false_positive` while its own summary called it a "potential sudo
+privilege-escalation attempt" — a small local model cannot be trusted to gate a
+host-level block.
+
+### Reproduce
+
+1. Start the stack: `cd tp6-lab && docker compose up -d`; ensure `qwen3:1.7b` is
+   pulled and set as the org default model; create the `wazuh_wui` credential.
+2. Import the two workflow YAMLs; enable the W3 webhook; publish.
+3. Replay the captured alert:
+   ```
+   curl -X POST "<W3_WEBHOOK_URL>" -H "Content-Type: application/json" \
+     --data-binary "@scenario3-alert.json"
+   ```
+4. Review the created case, then run `W3-Contain` to execute containment.
+
+See `docs/architecture.md`, `docs/W3-tracecat.md`, `docs/mitre-attack.md`,
+`docs/validation-procedures.md`, and `docs/bpmn/`.
+
+> **Note on secrets.** The repo ships no `.env` and no credentials. The Wazuh
+> API user/password and the Tracecat secrets are created locally at setup time.
